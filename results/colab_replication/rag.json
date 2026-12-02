@@ -1,0 +1,42 @@
+{
+  "none": {
+    "n_contracts": 15,
+    "k": 5,
+    "n_present": 110,
+    "n_absent": 75,
+    "retrieval_recall_at_k": 0.845
+  },
+  "claude": {
+    "n_contracts": 15,
+    "k": 5,
+    "n_present": 110,
+    "n_absent": 75,
+    "retrieval_recall_at_k": 0.845,
+    "system": "claude-sonnet-5-5",
+    "extract_acc": 0.709,
+    "not_present_acc": 0.853,
+    "hallucination_rate": 0.147
+  },
+  "qlora": {
+    "n_contracts": 15,
+    "k": 5,
+    "n_present": 110,
+    "n_absent": 75,
+    "retrieval_recall_at_k": 0.845,
+    "system": "Qwen/Qwen2.5-3B-Instruct + QLoRA",
+    "extract_acc": 0.045,
+    "not_present_acc": 1.0,
+    "hallucination_rate": 0.0
+  },
+  "base": {
+    "n_contracts": 15,
+    "k": 5,
+    "n_present": 110,
+    "n_absent": 75,
+    "retrieval_recall_at_k": 0.845,
+    "system": "Qwen/Qwen2.5-3B-Instruct",
+    "extract_acc": 0.227,
+    "not_present_acc": 0.987,
+    "hallucination_rate": 0.013
+  }
+}

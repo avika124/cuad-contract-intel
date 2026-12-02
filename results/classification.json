@@ -1,0 +1,152 @@
+{
+  "base": {
+    "model": "Qwen/Qwen2.5-3B-Instruct zero-shot",
+    "n": 300,
+    "accuracy": 0.433,
+    "macro_f1": 0.417,
+    "worst_5_categories": [
+      [
+        "Affiliate License-Licensee",
+        0.0
+      ],
+      [
+        "Affiliate License-Licensor",
+        0.0
+      ],
+      [
+        "Competitive Restriction Exception",
+        0.0
+      ],
+      [
+        "Covenant Not To Sue",
+        0.0
+      ],
+      [
+        "Irrevocable Or Perpetual License",
+        0.0
+      ]
+    ],
+    "best_5_categories": [
+      [
+        "No-Solicit Of Employees",
+        0.824
+      ],
+      [
+        "Audit Rights",
+        0.857
+      ],
+      [
+        "Insurance",
+        0.941
+      ],
+      [
+        "Governing Law",
+        0.947
+      ],
+      [
+        "Source Code Escrow",
+        1.0
+      ]
+    ]
+  },
+  "qlora": {
+    "model": "Qwen/Qwen2.5-3B-Instruct + QLoRA",
+    "n": 300,
+    "accuracy": 0.627,
+    "macro_f1": 0.612,
+    "worst_5_categories": [
+      [
+        "Affiliate License-Licensor",
+        0.0
+      ],
+      [
+        "Competitive Restriction Exception",
+        0.0
+      ],
+      [
+        "Uncapped Liability",
+        0.0
+      ],
+      [
+        "Volume Restriction",
+        0.125
+      ],
+      [
+        "Affiliate License-Licensee",
+        0.182
+      ]
+    ],
+    "best_5_categories": [
+      [
+        "Governing Law",
+        1.0
+      ],
+      [
+        "Insurance",
+        1.0
+      ],
+      [
+        "Most Favored Nation",
+        1.0
+      ],
+      [
+        "Source Code Escrow",
+        1.0
+      ],
+      [
+        "Third Party Beneficiary",
+        1.0
+      ]
+    ]
+  },
+  "claude": {
+    "model": "claude-sonnet-5-5 (0-shot)",
+    "n": 300,
+    "accuracy": 0.61,
+    "macro_f1": 0.63,
+    "worst_5_categories": [
+      [
+        "Affiliate License-Licensor",
+        0.0
+      ],
+      [
+        "Notice Period To Terminate Renewal",
+        0.182
+      ],
+      [
+        "Affiliate License-Licensee",
+        0.2
+      ],
+      [
+        "Uncapped Liability",
+        0.2
+      ],
+      [
+        "Irrevocable Or Perpetual License",
+        0.273
+      ]
+    ],
+    "best_5_categories": [
+      [
+        "Audit Rights",
+        0.947
+      ],
+      [
+        "Governing Law",
+        1.0
+      ],
+      [
+        "Insurance",
+        1.0
+      ],
+      [
+        "Source Code Escrow",
+        1.0
+      ],
+      [
+        "Third Party Beneficiary",
+        1.0
+      ]
+    ]
+  }
+}
