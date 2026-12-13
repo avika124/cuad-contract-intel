@@ -45,7 +45,7 @@ IGNORE = -100           # label value the loss skips
 def make_training_args(**wanted):
     """Keep only kwargs this transformers version accepts (the API moves)."""
     accepted = set(inspect.signature(TrainingArguments.__init__).parameters)
-    if "activation_checkpointing" in accepted:      # the new name for gradient_checkpointing
+    if "activation_checkpointing" in accepted and "gradient_checkpointing" in wanted:   # renamed
         wanted["activation_checkpointing"] = wanted.pop("gradient_checkpointing")
     dropped = sorted(k for k in wanted if k not in accepted)
     if dropped:
@@ -93,6 +93,8 @@ class Collate:
         self.pad_id = pad_id
 
     def __call__(self, items):
+        if len(items) != 1:
+            raise ValueError("one ready-made batch per step: run on a single GPU")
         batch = items[0]
         width = max(len(e["input_ids"]) for e in batch)
         ids = torch.full((len(batch), width), self.pad_id, dtype=torch.long)
@@ -160,7 +162,7 @@ def main() -> None:
         skipped += sum(len(e["input_ids"]) > args.max_len for e in enc)
         encoded.append([e for e in enc if len(e["input_ids"]) <= args.max_len])
     batches = make_batches(encoded[0], encoded[1], args.seed)
-    steps = math.ceil(len(batches) / STEP_BATCHES * args.epochs)
+    steps = math.ceil(args.epochs * math.ceil(len(batches) / STEP_BATCHES))   # as the Trainer counts
     warmup_steps = int(round(args.warmup * steps))
     longest = max(len(b) * max(len(e["input_ids"]) for e in b) for b in batches)
     print(f"{len(batches)} batches, {steps} optimizer steps, {warmup_steps} warmup steps; "
@@ -196,6 +198,10 @@ def main() -> None:
         report_to="none")
     trainer = Trainer(model=model, args=targs, train_dataset=batches,
                       data_collator=Collate(tok.pad_token_id))
+    # Each batch counts once: its loss is the mean over its own answer tokens. The Trainer's
+    # default pools tokens across the batches of a step, so one long quote would outweigh
+    # several labels and NOT PRESENT answers.
+    trainer.model_accepts_loss_kwargs = False
     out = trainer.train()
 
     model.save_pretrained(args.out)

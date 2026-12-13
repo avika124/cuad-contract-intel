@@ -77,7 +77,7 @@ files.download('results.zip')
 """,
 }
 
-INSTALL = """!pip install -q -U transformers peft bitsandbytes accelerate sentence-transformers anthropic matplotlib tqdm
+INSTALL = """!pip install -q -U transformers datasets peft bitsandbytes accelerate sentence-transformers anthropic matplotlib tqdm
 import torch; print('GPU:', torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'NONE, fix the runtime type!')
 """
 CLAUDE_CHECK = """# One tiny Claude call so a bad key or model name fails now, not after training.
@@ -125,6 +125,8 @@ def cells(platform):
         ("code", "!python scripts/download_data.py\n"),
         ("markdown", "## QLoRA training (estimated 2 hours on a T4)\n"),
         ("code", "!python scripts/train_qlora.py\n"),
+        ("code", "import os\nassert os.path.exists('outputs/qlora-adapter/train_info.json'), "
+                 "'training failed: read the cell above'\n"),
         ("code", LABELS_ONLY_TRAIN),
         ("markdown", "## Classification evals\n"),
         ("code", "!python scripts/eval_classify.py --system base"),

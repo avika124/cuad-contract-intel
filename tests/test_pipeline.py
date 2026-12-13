@@ -62,6 +62,8 @@ def test_batches_use_every_example_once():
 
 def test_collate_pads_with_ignored_labels():
     import train_qlora as tq
+    with pytest.raises(ValueError):
+        tq.Collate(pad_id=0)([[], []])
     batch = [{"input_ids": [5, 6, 7], "labels": [tq.IGNORE, 6, 7]},
              {"input_ids": [8], "labels": [8]}]
     out = tq.Collate(pad_id=0)([batch])
@@ -92,7 +94,7 @@ def test_training_saves_an_adapter_and_its_recipe(trained):
     assert info["tasks"] == ["classify", "extract"] and info["loss"] == "answer"
     assert info["n_classify"] == 40 and info["n_extract"] == 8 and info["skipped_too_long"] == 0
     assert info["batches"] == 10 + 8
-    assert info["optimizer_steps"] == 90 and info["warmup_steps"] == 3
+    assert info["optimizer_steps"] == 100 and info["warmup_steps"] == 3
     assert 0 < info["train_loss"] < 3            # a uniform guess over 600 tokens scores 6.4
 
 

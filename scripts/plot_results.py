@@ -55,9 +55,10 @@ def load(name):
     res = json.load(open(f"results/{name}"))
     first = f"results/v1/{name}"
     old = json.load(open(first)).get("qlora") if os.path.exists(first) else None
-    labels_only = res.get("qlora_labels") or old
-    if labels_only and labels_only != res.get("qlora"):
-        res["qlora_v1"] = labels_only
+    if res.get("qlora_labels"):
+        res["qlora_v1"] = res["qlora_labels"]
+    elif old and old != res.get("qlora"):      # results/ still holds the first version itself
+        res["qlora_v1"] = old
     return res
 
 
