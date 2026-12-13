@@ -12,9 +12,18 @@ Usage:
     python scripts/eval_classify.py --system qlora
     ANTHROPIC_API_KEY=... python scripts/eval_classify.py --system claude
     python scripts/eval_classify.py --system claude --shots 5   # few-shot variant
+    python scripts/eval_classify.py --system qlora --adapter outputs/qlora-labels-only \
+        --tag qlora_labels                                      # a second adapter
 
 Writes/updates results/classification.json. Test sample is seeded and balanced
 across categories, so every system is scored on the SAME examples.
+
+Beyond accuracy and macro F1, each entry holds:
+    accuracy_ci95, macro_f1_ci95   bootstrap intervals over the test clauses
+    lenient_accuracy               a second label that CUAD gave the clause also counts
+    none_probe                     recall on None windows cut on sentence boundaries,
+                                   which lack the lowercase cue of the None test rows
+Every raw answer is saved to results/raw/classification_<tag>.jsonl.
 """
 import argparse
 import json
@@ -22,7 +31,8 @@ import os
 import random
 from collections import defaultdict
 
-from promptlib import build_prompt, load_jsonl, macro_f1, parse_label
+from promptlib import (NONE_LABEL, accuracy, bootstrap_ci, build_prompt, dump_jsonl,
+                       load_jsonl, macro_f1, parse_label)
 
 
 def pick_test(rows, n):
@@ -106,10 +116,36 @@ def claude_generate(model_id, prompts, shots):
     return outs
 
 
+def score(test, probe, raw, cats):
+    """Metrics for one system, plus one row per answer for results/raw."""
+    preds = [parse_label(o, cats) for o in raw]
+    main_preds, probe_preds = preds[: len(test)], preds[len(test):]
+    golds = [r["label"] for r in test]
+    mf1, per = macro_f1(golds, main_preds)
+    ranked = sorted(per.items(), key=lambda kv: kv[1])
+    lenient = sum(p == r["label"] or p in r.get("also", [])
+                  for r, p in zip(test, main_preds)) / len(test)
+    res = {"n": len(golds), "accuracy": round(accuracy(golds, main_preds), 3), "macro_f1": mf1,
+           "accuracy_ci95": bootstrap_ci(golds, main_preds, accuracy),
+           "macro_f1_ci95": bootstrap_ci(golds, main_preds, lambda g, p: macro_f1(g, p)[0]),
+           "lenient_accuracy": round(lenient, 3),
+           "worst_5_categories": ranked[:5], "best_5_categories": ranked[-5:]}
+    if probe:
+        res["none_probe"] = {"n": len(probe), "recall": round(
+            sum(p == NONE_LABEL for p in probe_preds) / len(probe), 3)}
+    rows = [{"set": "test" if i < len(test) else "none_probe", "gold": r["label"],
+             "also": r.get("also", []), "pred": p, "raw": o}
+            for i, (r, p, o) in enumerate(zip(test + probe, preds, raw))]
+    return res, rows
+
+
 def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__)
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--system", required=True, choices=["base", "qlora", "claude"])
+    ap.add_argument("--tag", help="key in the results file (default: the system name)")
     ap.add_argument("--n-test", type=int, default=300)
+    ap.add_argument("--n-probe", type=int, default=100, help="clean None windows, 0 to skip")
     ap.add_argument("--data", default="data")
     ap.add_argument("--model", default="Qwen/Qwen2.5-3B-Instruct")
     ap.add_argument("--adapter", default="outputs/qlora-adapter")
@@ -120,8 +156,9 @@ def main() -> None:
     meta = json.load(open(f"{args.data}/meta.json"))
     cats = meta["categories"]
     test = pick_test(load_jsonl(f"{args.data}/test.jsonl"), args.n_test)
-    prompts = [build_prompt(r["text"], cats) for r in test]
-    golds = [r["label"] for r in test]
+    probe_path = f"{args.data}/none_probe.jsonl"
+    probe = load_jsonl(probe_path)[: args.n_probe] if os.path.exists(probe_path) else []
+    prompts = [build_prompt(r["text"], cats) for r in test + probe]
 
     if args.system == "claude":
         shots = []
@@ -137,20 +174,16 @@ def main() -> None:
                              prompts)
         model_name = args.model + (" + QLoRA" if args.system == "qlora" else " zero-shot")
 
-    preds = [parse_label(o, cats) for o in raw]
-    acc = round(sum(g == p for g, p in zip(golds, preds)) / len(golds), 3)
-    mf1, per = macro_f1(golds, preds)
-    ranked = sorted(per.items(), key=lambda kv: kv[1])
+    res, rows = score(test, probe, raw, cats)
+    tag = args.tag or args.system
 
-    os.makedirs("results", exist_ok=True)
+    os.makedirs("results/raw", exist_ok=True)
+    dump_jsonl(f"results/raw/classification_{tag}.jsonl", rows)
     path = "results/classification.json"
     all_res = json.load(open(path)) if os.path.exists(path) else {}
-    all_res[args.system] = {"model": model_name, "n": len(golds),
-                            "accuracy": acc, "macro_f1": mf1,
-                            "worst_5_categories": ranked[:5],
-                            "best_5_categories": ranked[-5:]}
+    all_res[tag] = {"model": model_name, **res}
     json.dump(all_res, open(path, "w"), indent=2)
-    print(json.dumps(all_res[args.system], indent=2))
+    print(json.dumps(all_res[tag], indent=2))
 
 
 if __name__ == "__main__":
